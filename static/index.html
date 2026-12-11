@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aetheris AI PMS — Integrated HRIS Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- TOP NAVIGATION BAR WITH INTEGRATED SUB-SYSTEM TABS -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">AI</div>
+      <div>
+        <h1>Aetheris AI PMS — Integrated HRIS Dashboard</h1>
+        <p id="system-status">Connected to Workday/SAP HRIS · 5,527 Active · Real-Time Sync Active</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a class="btn btn-sm" id="nav-lms" href="/lms" target="_blank">📚 LMS Portal ↗</a>
+      <a class="btn btn-sm" id="nav-compben" href="/compben" target="_blank">💰 Comp &amp; Ben ↗</a>
+      <a class="btn btn-sm" id="nav-mobility" href="/mobility" target="_blank">🚀 Mobility &amp; ATS ↗</a>
+      <a class="btn btn-sm btn-emerald" id="nav-publisher" href="/publisher" target="_blank">🗄️ HRIS Publisher ↗</a>
+      <div class="memory-ribbon" id="memory-ribbon" title="Click to inspect Employee-Level Memory Profile">
+        <span>🧠</span>
+        <span id="memory-archetype-label">Loading memory...</span>
+        <span class="badge badge-purple" id="memory-sens-badge">Memory</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- LIVE WHAT-IF SIMULATOR & HRIS WRITE-BACK STRIP -->
+  <section class="whatif-bar">
+    <div class="whatif-controls">
+      <span class="badge badge-blue">⚡ Real-Time What-If Simulator</span>
+      <div class="sim-control">
+        <label for="sim-rating">Appraisal Rating</label>
+        <input type="range" id="sim-rating" min="1" max="5" step="0.1" value="3.5" />
+        <span class="sim-val" id="sim-rating-val">3.5</span>
+      </div>
+      <div class="sim-control">
+        <label for="sim-hike">Proposed Hike %</label>
+        <input type="range" id="sim-hike" min="0" max="26" step="0.5" value="8.0" />
+        <span class="sim-val" id="sim-hike-val">8.0%</span>
+      </div>
+      <div class="sim-control">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="sim-promote" />
+          <span>Grant Promotion</span>
+        </label>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-sm" id="btn-reset-ai">↺ Reset to AI Rec</button>
+      <button class="btn btn-sm btn-primary" id="btn-commit-hris">✓ Commit Appraisal &amp; Hike to HRIS</button>
+    </div>
+  </section>
+
+  <!-- TOP EXECUTIVE BAND: AT-A-GLANCE HERO KPIs + HIGH-PERF FLIGHT RISK WATCHLIST -->
+  <section class="top-band">
+    <div class="hero-strip" id="hero-strip">
+      <div class="hero-kpi" style="border-top-color:var(--primary);" data-modal="appraisal">
+        <div class="hk-lbl">AI Recommended Appraisal</div>
+        <div class="hk-val" id="hk-appraisal">—</div>
+        <div class="hk-sub" id="hk-appraisal-sub">Loading...</div>
+      </div>
+      <div class="hero-kpi" style="border-top-color:#0284c7;" data-modal="hike">
+        <div class="hk-lbl">Recommended % Hike</div>
+        <div class="hk-val" id="hk-hike">—</div>
+        <div class="hk-sub" id="hk-hike-sub">Loading...</div>
+      </div>
+      <div class="hero-kpi" style="border-top-color:var(--emerald);" data-modal="goals">
+        <div class="hk-lbl">Goals Met / MBO Score</div>
+        <div class="hk-val" id="hk-goals">—</div>
+        <div class="hk-sub" id="hk-goals-sub">Loading...</div>
+      </div>
+      <div class="hero-kpi" style="border-top-color:var(--purple);" data-modal="happiness">
+        <div class="hk-lbl">AI Manager Happiness</div>
+        <div class="hk-val" id="hk-happy">—</div>
+        <div class="hk-sub" id="hk-happy-sub">Loading...</div>
+      </div>
+      <div class="hero-kpi" style="border-top-color:var(--rose);" data-modal="flight">
+        <div class="hk-lbl">12-Month Flight Risk</div>
+        <div class="hk-val" id="hk-flight">—</div>
+        <div class="hk-sub" id="hk-flight-sub">Loading...</div>
+      </div>
+    </div>
+
+    <!-- AT-A-GLANCE HIGH-PERF / HIPO FLIGHT RISK RADAR -->
+    <div class="watchlist-panel">
+      <div class="watchlist-head" id="watchlist-toggle">
+        <h2>
+          🚨 At-a-Glance: High-Performer / HiPo Flight Risk Watchlist &amp; What Will Work
+          <span class="badge badge-rose" id="watchlist-count">Loading...</span>
+        </h2>
+        <span style="font-size:12.5px;font-weight:700;color:var(--on-surface-muted);" id="watchlist-toggle-lbl">▼ Expand</span>
+      </div>
+      <div class="watchlist-body collapsed" id="watchlist-body">
+        <p style="font-size:12.5px;color:var(--on-surface-muted);">Computing personalized retention levers across high performers...</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- WHITEBOARD 4-COLUMN CONNECTED ARCHITECTURE -->
+  <main class="dashboard-canvas">
+
+    <!-- COLUMN 1 (LEFT): Department -> Employee -> % Hike -> Goals Achieved/Targets -->
+    <div class="col-stack">
+      <div class="card accent-blue">
+        <div class="card-title">1. Department &amp; Employee Selector</div>
+        <select id="dept-select" class="select-field"></select>
+        <input type="text" id="emp-search" class="input-field" placeholder="Search name, EMP ID, or role..." />
+        <div class="filter-pills" id="filter-pills">
+          <button class="pill active" data-filter="all">All Ratings</button>
+          <button class="pill" data-filter="stars">★ Stars (4–5)</button>
+          <button class="pill" data-filter="underperformers">⚠ Low Perf (1–2)</button>
+          <button class="pill" data-filter="tenured">7y+ Core</button>
+          <button class="pill" data-filter="newer">1–5y AI</button>
+        </div>
+        <div style="font-size:11.5px;color:var(--on-surface-muted);margin-bottom:5px;font-weight:600;" id="emp-count-label">Showing employees...</div>
+        <select id="emp-select" class="select-field"></select>
+        <div class="emp-meta-box" id="emp-meta-box">
+          <div class="emp-meta-name">Loading...</div>
+        </div>
+      </div>
+
+      <div class="flow-tag"><span class="arrow">↳</span> Compa Ratio &amp; Industry Benchmarks</div>
+      <div class="card clickable accent-cyan" data-modal="hike" id="card-hike">
+        <div class="card-title">% Hike Recommendation</div>
+        <div class="card-subtitle">Internal &amp; External Pay Parity Guardrail</div>
+        <div id="hike-body"></div>
+      </div>
+
+      <div class="flow-tag"><span class="arrow">↳</span> Annual MBO Review</div>
+      <div class="card clickable accent-emerald" data-modal="goals" id="card-goals">
+        <div class="card-title">Goals Achieved / Targets</div>
+        <div class="card-subtitle" id="goals-subtitle">FY2026 MBO Goal Breakdown</div>
+        <div id="goals-body"></div>
+      </div>
+    </div>
+
+    <!-- COLUMN 2 (CENTER-LEFT): Performance Data -> Talent Type -> Manager Feedback -->
+    <div class="col-stack">
+      <div class="flow-tag"><span class="arrow">→</span> Annual Cycle Performance Inputs</div>
+      <div class="card clickable accent-blue" data-modal="performance" id="card-performance">
+        <div class="card-title">Performance Data (FY2026)</div>
+        <div class="card-subtitle">Team Benchmark, MBO &amp; Delivery KPIs</div>
+        <div id="perf-body"></div>
+      </div>
+
+      <div class="flow-tag"><span class="arrow">↓</span> Criticality × Performance Matrix</div>
+      <div class="card clickable accent-purple" data-modal="talent" id="card-talent">
+        <div class="card-title">Talent Type</div>
+        <div class="card-subtitle">Role Criticality &amp; Performance Quadrant</div>
+        <div id="talent-body"></div>
+      </div>
+
+      <div class="flow-tag"><span class="arrow">→</span> Qualitative Manager Review (Editable)</div>
+      <div class="card clickable accent-purple" data-modal="feedback" id="card-feedback">
+        <div class="card-title">Manager Feedback</div>
+        <div class="card-subtitle">Qualitative Review → Feeds AI Happiness NLP</div>
+        <div id="feedback-body"></div>
+      </div>
+    </div>
+
+    <!-- COLUMN 3 (CENTER-RIGHT): Recommended Appraisal -> Training (L&D) -> AI Manager Happiness -->
+    <div class="col-stack">
+      <div class="flow-tag"><span class="arrow">→</span> AI Synthesis (Team + Benchmark + Memory)</div>
+      <div class="card clickable accent-blue" data-modal="appraisal" id="card-appraisal">
+        <div class="card-title">Recommended Appraisal</div>
+        <div class="card-subtitle">AI-Calibrated Annual Cycle Score</div>
+        <div id="appraisal-body"></div>
+      </div>
+
+      <div class="flow-tag"><span class="arrow">↓</span> L&amp;D Data &amp; LMS Integration</div>
+      <div class="card clickable accent-amber" data-modal="training" id="card-training">
+        <div class="card-title">Training Need Analysis</div>
+        <div class="card-subtitle">Skill Gaps, Peer Benchmark &amp; LMS Courses</div>
+        <div id="training-body"></div>
+      </div>
+
+      <div class="flow-tag"><span class="arrow">→</span> AI NLP Sentiment from Manager Feedback</div>
+      <div class="card clickable accent-purple" data-modal="happiness" id="card-happiness">
+        <div class="card-title">AI Rating · Manager Happiness</div>
+        <div class="card-subtitle">Computed Live from Qualitative Review Text</div>
+        <div id="happiness-body"></div>
+      </div>
+    </div>
+
+    <!-- COLUMN 4 (FAR-RIGHT): Engagement -> Flight Risk -> Replacement -> Career Growth -->
+    <div class="col-stack">
+      <div class="flow-tag"><span class="arrow">→</span> Forecasted with Employee Memory</div>
+      <div class="card clickable accent-cyan" data-modal="engagement" id="card-engagement">
+        <div class="card-title">Engagement Forecast</div>
+        <div class="card-subtitle">eNPS, Job Satisfaction &amp; Role Benchmark</div>
+        <div id="engagement-body"></div>
+      </div>
+
+      <div class="flow-tag"><span class="arrow">↓</span> Retention Data &amp; Logistic ML Model</div>
+      <div class="card clickable accent-rose" data-modal="flight" id="card-flight">
+        <div class="card-title">Flight Risk</div>
+        <div class="card-subtitle">12-Month Attrition Probability (Live)</div>
+        <div id="flight-body"></div>
+      </div>
+
+      <div class="flow-tag"><span class="arrow">↓</span> Lateral Hiring vs. Internal Movement</div>
+      <div class="card clickable accent-rose" data-modal="replacement" id="card-replacement">
+        <div class="card-title">Replacement Contingency</div>
+        <div class="card-subtitle">Internal Ready Successors &amp; ATS Benchmark</div>
+        <div id="replacement-body"></div>
+      </div>
+
+      <div class="flow-tag"><span class="arrow">↘</span> If Promoted? What Level? Open Vacancies</div>
+      <div class="card clickable accent-emerald" data-modal="career" id="card-career">
+        <div class="card-title">Career Growth</div>
+        <div class="card-subtitle">Promotion Readiness &amp; Open Internal Roles</div>
+        <div id="career-body"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- INTERACTIVE DEEP-DIVE MODAL -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-title">Detailed Analysis</h2>
+          <p id="modal-subtitle" style="font-size:12.5px;color:var(--on-surface-muted);margin-top:2px;"></p>
+        </div>
+        <button class="modal-close" id="modal-close">✕ Close</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast" id="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

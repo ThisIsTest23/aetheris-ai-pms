@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comp &amp; Benefits / Payroll — Integrated Portal</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" style="background:linear-gradient(135deg,#059669,#10b981);">C&amp;B</div>
+      <div>
+        <h1>Compensation, Benefits &amp; Payroll Parity Portal</h1>
+        <p id="cb-subtitle">Internal Pay Parity, External Market Benchmarks &amp; Payroll Ledger</p>
+      </div>
+    </div>
+    <a class="btn btn-primary" href="/">← Back to AI PMS Dashboard</a>
+  </header>
+
+  <main style="max-width:1320px;margin:20px auto;padding:0 20px 40px;display:flex;flex-direction:column;gap:18px;">
+    <div class="detail-grid-2">
+      <div class="card">
+        <div class="card-title">Live Employee Base Salary Adjustment</div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;">
+          <div>
+            <label class="field-lbl">Current Base Salary (USD)</label>
+            <input type="number" id="cb-salary" class="input-field" style="margin:0;" step="500" />
+          </div>
+          <button class="btn btn-primary" id="btn-save-sal">Save Salary to HRIS</button>
+        </div>
+        <div id="cb-summary" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">External Industry Market Benchmarks (Editable Live)</div>
+        <div class="detail-grid-2" style="gap:8px;">
+          <div><label class="field-lbl">Market P25 (USD)</label><input type="number" id="m-p25" class="input-field" /></div>
+          <div><label class="field-lbl">Market P50 Median (USD)</label><input type="number" id="m-p50" class="input-field" /></div>
+          <div><label class="field-lbl">Market P75 (USD)</label><input type="number" id="m-p75" class="input-field" /></div>
+          <div><label class="field-lbl">Market P90 Cap (USD)</label><input type="number" id="m-p90" class="input-field" /></div>
+          <div><label class="field-lbl">Industry Avg Hike (%)</label><input type="number" id="m-hike" class="input-field" step="0.2" /></div>
+          <div style="display:flex;align-items:end;padding-bottom:8px;">
+            <button class="btn btn-emerald" id="btn-save-mkt" style="width:100%;">Update Market Benchmarks</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-grid-2">
+      <div class="card">
+        <div class="card-title">Internal Peer Pay Parity (Same Role &amp; Region)</div>
+        <div id="peers-wrap">Loading...</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Employee Payroll Ledger (Recent Monthly &amp; Annual Runs)</div>
+        <div id="payroll-wrap">Loading...</div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmt = (v) => "$" + Math.round(Number(v || 0)).toLocaleString("en-US");
+    const EMP_ID = Number(new URLSearchParams(location.search).get("emp") || 1);
+    let ROLE_ID = null, REGION = null;
+
+    function toast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    async function loadAll() {
+      const data = await fetch(`/api/compben/employee/${EMP_ID}`).then(r => r.json());
+      const d = data.dashboard;
+      const e = d.employee;
+      const hp = d.hike_and_parity;
+      const mkt = hp.external_market;
+      ROLE_ID = e.role_id;
+      REGION = e.region;
+
+      $("cb-subtitle").textContent = `${e.full_name} (${e.employee_code}) · ${e.role_title} · ${e.region}`;
+      $("cb-salary").value = Math.round(hp.current_base_salary_usd);
+      $("m-p25").value = Math.round(mkt.market_p25_usd);
+      $("m-p50").value = Math.round(mkt.market_p50_usd);
+      $("m-p75").value = Math.round(mkt.market_p75_usd);
+      $("m-p90").value = Math.round(mkt.market_p90_usd);
+      $("m-hike").value = mkt.market_avg_hike_pct;
+
+      $("cb-summary").innerHTML = `
+        <div class="metric-row">
+          <div class="metric-mini"><div class="lbl">Internal Compa-Ratio</div><div class="val">${hp.internal_compa_ratio}x</div></div>
+          <div class="metric-mini"><div class="lbl">External Market Parity</div><div class="val">${hp.external_compa_ratio}x P50</div></div>
+          <div class="metric-mini"><div class="lbl">AI Rec Hike</div><div class="val" style="color:var(--cyan);">${hp.ai_recommended_hike_pct}%</div></div>
+          <div class="metric-mini"><div class="lbl">Peer Salary Percentile</div><div class="val">P${Math.round(hp.internal_peer_salary_percentile)}</div></div>
+        </div>
+      `;
+
+      $("peers-wrap").innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Employee</th><th>Hub</th><th>Base USD</th><th>Compa</th><th>Rating</th><th>Hike %</th></tr></thead>
+          <tbody>
+            ${data.role_peers.map(p => `
+              <tr style="${p.employee_code === e.employee_code ? "background:var(--primary-container);font-weight:700;" : ""}">
+                <td>${p.full_name} (${p.employee_code})</td>
+                <td>${p.city}</td>
+                <td><b>${fmt(p.base_salary_usd)}</b></td>
+                <td>${p.market_compa_ratio}x</td>
+                <td>${p.overall_rating}/5</td>
+                <td>${p.actual_hike_pct}%</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+
+      $("payroll-wrap").innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Period</th><th>Gross USD</th><th>Bonus</th><th>Benefits</th><th>Tax</th><th>Net Pay</th></tr></thead>
+          <tbody>
+            ${data.payroll_ledger.map(p => `
+              <tr>
+                <td><b>${p.pay_year}${p.pay_month ? "-" + String(p.pay_month).padStart(2, "0") : " (Annual)"}</b></td>
+                <td>${fmt(p.gross_pay_usd)}</td>
+                <td>${fmt(p.bonus_payout_usd)}</td>
+                <td>${fmt(p.benefits_employer_usd)}</td>
+                <td>${fmt(p.tax_withheld_usd)}</td>
+                <td style="color:var(--emerald);font-weight:700;">${fmt(p.net_pay_usd)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    $("btn-save-sal").onclick = async () => {
+      await fetch(`/api/employee/${EMP_ID}/publish-backend`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ base_salary_usd: Number($("cb-salary").value) })
+      });
+      toast("✓ Salary updated in HRIS & synced live to Main Dashboard!");
+      loadAll();
+    };
+
+    $("btn-save-mkt").onclick = async () => {
+      await fetch("/api/compben/update-benchmark", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({
+          job_role_id: ROLE_ID, region: REGION,
+          market_p25_usd: Number($("m-p25").value), market_p50_usd: Number($("m-p50").value),
+          market_p75_usd: Number($("m-p75").value), market_p90_usd: Number($("m-p90").value),
+          market_avg_hike_pct: Number($("m-hike").value)
+        })
+      });
+      toast("✓ External Market Benchmarks updated & synced live to Main Dashboard!");
+      loadAll();
+    };
+
+    loadAll();
+  </script>
+</body>
+</html>

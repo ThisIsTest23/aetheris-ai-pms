@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: aetheris-ai-pms
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python generate_hris_data.py && python extend_hris_schema.py && rm -rf csv_exports
+    startCommand: python app.py
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PYTHON_VERSION
+        value: 3.12.10

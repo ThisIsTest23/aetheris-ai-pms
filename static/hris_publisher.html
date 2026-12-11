@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HRIS Backend Data Publisher (Port 8766)</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" style="background:linear-gradient(135deg,#0f766e,#0d9488);">DB</div>
+      <div>
+        <h1>Workday / SAP HRIS Backend Publisher</h1>
+        <p>Edit live backend records &amp; publish — the AI PMS Dashboard updates in real time!</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="btn" href="/" target="_blank">↗ Open AI PMS Dashboard</a>
+      <button class="btn btn-primary" id="btn-publish-top">🚀 Publish Changes to HRIS DB</button>
+    </div>
+  </header>
+
+  <main style="max-width:1280px;margin:20px auto;padding:0 20px 40px;display:flex;flex-direction:column;gap:18px;">
+    <div class="card">
+      <div class="card-title">Select Employee Record in HRIS Source Database</div>
+      <div style="display:grid;grid-template-columns:280px 1fr auto;gap:12px;align-items:center;">
+        <input id="pub-search" class="input-field" style="margin:0;" placeholder="Search name, EMP code, or role..." />
+        <select id="pub-emp" class="select-field" style="margin:0;"></select>
+        <span class="badge badge-blue" id="pub-sync-badge">DB v1</span>
+      </div>
+      <div id="pub-active-banner" style="margin-top:10px;padding:9px 14px;background:var(--primary-container);border:1px solid rgba(138,180,248,0.35);border-radius:10px;font-size:13px;font-weight:700;color:var(--primary);">
+        Loading employee record...
+      </div>
+    </div>
+
+    <div class="detail-grid-2">
+      <!-- Core HR, Salary & Burnout -->
+      <div class="card">
+        <div class="card-title">1. Core HR, Payroll Base &amp; Time/Burnout</div>
+        <div class="detail-grid-2" style="gap:10px;">
+          <div>
+            <label class="field-lbl">Base Salary (USD)</label>
+            <input type="number" id="f-salary" class="input-field" step="500" />
+          </div>
+          <div>
+            <label class="field-lbl">High Potential (HiPo) Flag</label>
+            <select id="f-hipo" class="select-field">
+              <option value="0">0 — Standard</option>
+              <option value="1">1 — High Potential (HiPo)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-lbl">Billable Utilization (%)</label>
+            <input type="number" id="f-util" class="input-field" min="30" max="115" step="1" />
+          </div>
+          <div>
+            <label class="field-lbl">Avg Weekly Hours</label>
+            <input type="number" id="f-hrs" class="input-field" min="30" max="70" step="0.5" />
+          </div>
+          <div>
+            <label class="field-lbl">Burnout Risk Index (0.0 – 1.0)</label>
+            <input type="number" id="f-burnout" class="input-field" min="0.02" max="0.98" step="0.02" />
+          </div>
+          <div>
+            <label class="field-lbl">Work Mode</label>
+            <select id="f-mode" class="select-field">
+              <option value="Hybrid">Hybrid</option>
+              <option value="Remote">Remote</option>
+              <option value="Onsite">Onsite</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Employee Memory & Mid-Year Engagement -->
+      <div class="card">
+        <div class="card-title">2. Employee Memory Profile &amp; Mid-Year Engagement</div>
+        <label class="field-lbl">Behavioral Persona Archetype</label>
+        <select id="f-archetype" class="select-field">
+          <option>Achievement-Driven High Performer</option>
+          <option>Compensation-Sensitive Market Mover</option>
+          <option>Stability &amp; WLB Focused</option>
+          <option>Promotion &amp; Career Climber</option>
+          <option>Craft &amp; AI Innovation Seeker</option>
+          <option>Risk-Averse Steady Contributor</option>
+        </select>
+        <div class="detail-grid-2" style="gap:10px;">
+          <div>
+            <label class="field-lbl">Rating Sensitivity (0.2–2.0x)</label>
+            <input type="number" id="f-rsens" class="input-field" min="0.2" max="2.0" step="0.05" />
+          </div>
+          <div>
+            <label class="field-lbl">Hike Sensitivity (0.2–2.0x)</label>
+            <input type="number" id="f-hsens" class="input-field" min="0.2" max="2.0" step="0.05" />
+          </div>
+          <div>
+            <label class="field-lbl">Promotion Sensitivity (0.2–2.0x)</label>
+            <input type="number" id="f-psens" class="input-field" min="0.2" max="2.0" step="0.05" />
+          </div>
+          <div>
+            <label class="field-lbl">Mid-Year Satisfaction (1–10)</label>
+            <input type="number" id="f-midsat" class="input-field" min="1" max="10" step="0.1" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MBO Goals Editor -->
+    <div class="card">
+      <div class="card-title">3. Annual MBO Goals Achievement (FY2026 — Auto-Recalculates Weighted MBO)</div>
+      <div id="goals-editor" class="detail-grid-2"></div>
+    </div>
+
+    <!-- Manager Qualitative Feedback Editor -->
+    <div class="card">
+      <div class="card-title">4. Qualitative Manager Feedback (Auto-Recalculates AI Manager Happiness NLP %)</div>
+      <textarea id="f-feedback" class="textarea-field" rows="4"></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+        <span style="font-size:12.5px;color:var(--on-surface-muted);">Tip: Try adding phrases like <b>"exceptional, praised, ready for promotion"</b> or <b>"missed deadlines, escalations, PIP"</b> and hit Publish!</span>
+        <button class="btn btn-primary" id="btn-publish-bot">🚀 Publish Changes to HRIS DB</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let CURRENT_EMP = null;
+    let CURRENT_GOALS = [];
+
+    function toast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3500);
+    }
+
+    async function loadList() {
+      const q = $("pub-search").value.trim();
+      const urlEmp = new URLSearchParams(location.search).get("emp") || "";
+      const pinParam = CURRENT_EMP ? String(CURRENT_EMP) : urlEmp;
+      const res = await fetch(`/api/publisher/employees?search=${encodeURIComponent(q)}&emp=${encodeURIComponent(pinParam)}`).then(r => r.json());
+      $("pub-sync-badge").textContent = `Live DB v${res.sync.version}`;
+      const sel = $("pub-emp");
+      sel.innerHTML = res.employees.map(e =>
+        `<option value="${e.employee_id}">${e.full_name} (${e.employee_code}) — ${e.role_title} [Rating ${e.overall_rating || '-'}]</option>`
+      ).join("");
+      const target = (pinParam && res.employees.some(x => String(x.employee_id) === pinParam))
+        ? Number(pinParam) : (res.employees[0]?.employee_id);
+      if (target) {
+        sel.value = target;
+        await loadEmployee(target);
+      }
+    }
+
+    function updateMboBanner(empObj) {
+      const inputs = Array.from(document.querySelectorAll(".goal-ach-inp"));
+      const wMbo = inputs.reduce((acc, inp) => acc + (Number(inp.value || 0) * Number(inp.dataset.wt || 0) / 100.0), 0);
+      $("pub-active-banner").textContent = `Currently Editing: ${empObj.full_name} (${empObj.employee_code}) · ${empObj.role_title} · Live Weighted MBO: ${wMbo.toFixed(2)}%`;
+    }
+
+    async function loadEmployee(id) {
+      CURRENT_EMP = Number(id);
+      const d = await fetch(`/api/employee/${id}/dashboard`).then(r => r.json());
+      $("f-salary").value = Math.round(d.hike_and_parity.current_base_salary_usd);
+      $("f-hipo").value = d.employee.high_potential_flag;
+      $("f-util").value = d.performance_data.utilization_pct;
+      $("f-hrs").value = d.performance_data.avg_weekly_hours;
+      $("f-burnout").value = d.performance_data.burnout_risk_index;
+      $("f-mode").value = d.employee.work_mode;
+      $("f-archetype").value = d.memory_profile.persona_archetype;
+      $("f-rsens").value = d.memory_profile.rating_sensitivity;
+      $("f-hsens").value = d.memory_profile.hike_sensitivity;
+      $("f-psens").value = d.memory_profile.promotion_sensitivity;
+      $("f-midsat").value = d.engagement_forecast.midyear_baseline.job_satisfaction;
+      $("f-feedback").value = d.manager_feedback.latest?.feedback_text || "";
+
+      CURRENT_GOALS = d.goals.items;
+      $("goals-editor").innerHTML = CURRENT_GOALS.map(g => `
+        <div class="detail-box">
+          <div style="font-weight:700;color:var(--on-surface);margin-bottom:4px;">${g.goal_category} (${g.weight_pct}%) · <span class="badge badge-blue">${g.goal_status}</span></div>
+          <div style="font-size:12px;color:var(--on-surface-muted);margin-bottom:8px;">${g.goal_title}</div>
+          <label class="field-lbl">Actual Achievement % (Target: ${g.target_metric})</label>
+          <input type="number" class="input-field goal-ach-inp" data-gid="${g.goal_id}" data-wt="${g.weight_pct}" value="${g.actual_achievement_pct}" min="0" max="135" step="0.1" />
+        </div>
+      `).join("");
+      updateMboBanner(d.employee);
+      document.querySelectorAll(".goal-ach-inp").forEach(inp => inp.addEventListener("input", () => updateMboBanner(d.employee)));
+    }
+
+    async function publishChanges() {
+      if (!CURRENT_EMP) return;
+      const goals = Array.from(document.querySelectorAll(".goal-ach-inp")).map(inp => ({
+        goal_id: Number(inp.dataset.gid),
+        actual_achievement_pct: Number(inp.value)
+      }));
+      const payload = {
+        base_salary_usd: Number($("f-salary").value),
+        high_potential_flag: Number($("f-hipo").value),
+        utilization_pct: Number($("f-util").value),
+        avg_weekly_hours: Number($("f-hrs").value),
+        burnout_risk_index: Number($("f-burnout").value),
+        work_mode: $("f-mode").value,
+        persona_archetype: $("f-archetype").value,
+        rating_sensitivity: Number($("f-rsens").value),
+        hike_sensitivity: Number($("f-hsens").value),
+        promotion_sensitivity: Number($("f-psens").value),
+        midyear_satisfaction: Number($("f-midsat").value),
+        feedback_text: $("f-feedback").value,
+        goals
+      };
+      const res = await fetch(`/api/employee/${CURRENT_EMP}/publish-backend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).then(r => r.json());
+      $("pub-sync-badge").textContent = `Live DB v${res.db_version}`;
+      toast(`✓ Published to HRIS DB (v${res.db_version}): ${res.changed.join(", ")} — Main Dashboard auto-refreshing!`);
+    }
+
+    $("pub-search").addEventListener("input", () => {
+      clearTimeout(window._st);
+      window._st = setTimeout(loadList, 250);
+    });
+    $("pub-emp").addEventListener("change", (e) => loadEmployee(e.target.value));
+    $("btn-publish-top").addEventListener("click", publishChanges);
+    $("btn-publish-bot").addEventListener("click", publishChanges);
+    loadList();
+  </script>
+</body>
+</html>

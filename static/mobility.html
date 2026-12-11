@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Career Growth, Internal Mobility &amp; ATS — Integrated Portal</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" style="background:linear-gradient(135deg,#7c3aed,#6366f1);">ATS</div>
+      <div>
+        <h1>Career Growth, Internal Mobility &amp; ATS Portal</h1>
+        <p id="mob-subtitle">Execute Promotions, Lateral Moves &amp; Manage Open Requisitions</p>
+      </div>
+    </div>
+    <a class="btn btn-primary" href="/">← Back to AI PMS Dashboard</a>
+  </header>
+
+  <main style="max-width:1320px;margin:20px auto;padding:0 20px 40px;display:flex;flex-direction:column;gap:18px;">
+    <div class="detail-grid-2">
+      <div class="card">
+        <div class="card-title">Execute Live Promotion or Lateral Movement (Core HR Write-Back)</div>
+        <div id="emp-current-box" style="margin-bottom:10px;"></div>
+        <label class="field-lbl">Movement Type</label>
+        <select id="m-type" class="select-field">
+          <option value="Promotion">Promotion (Next Level)</option>
+          <option value="Lateral Move - Skill Fit">Lateral Move — Skill Fit</option>
+          <option value="Lateral Move - Performance Rescue">Lateral Move — Performance Rescue</option>
+          <option value="Department Transfer">Department Transfer</option>
+        </select>
+        <label class="field-lbl">Target Role &amp; Department</label>
+        <select id="m-role" class="select-field"></select>
+        <label class="field-lbl">HR / Manager Rationale</label>
+        <input id="m-reason" class="input-field" value="Career progression aligned with AI PMS readiness and employee memory aspiration." />
+        <button class="btn btn-primary" id="btn-exec-move">✓ Execute Movement in Core HR</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Open ATS Backfill / Replacement Requisition</div>
+        <p style="font-size:13px;color:var(--on-surface-muted);margin-bottom:12px;">Create a live Open requisition in Workday Recruiting (`job_requisitions`) for this employee's seat or replacement contingency.</p>
+        <label class="field-lbl">Requisition Type</label>
+        <select id="r-type" class="select-field">
+          <option value="Backfill - Attrition">Backfill — Flight Risk / Attrition</option>
+          <option value="Backfill - Performance">Backfill — Performance Replacement</option>
+          <option value="Internal Mobility">Internal Mobility Posting</option>
+        </select>
+        <button class="btn btn-rose" id="btn-open-req">+ Open Live ATS Requisition</button>
+        <div style="margin-top:16px;">
+          <div class="card-title">Employee Internal Movement History</div>
+          <div id="move-hist-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">All Open 2026 Company Requisitions (ATS Live Feed)</div>
+      <div id="reqs-wrap">Loading...</div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmt = (v) => "$" + Math.round(Number(v || 0)).toLocaleString("en-US");
+    const EMP_ID = Number(new URLSearchParams(location.search).get("emp") || 1);
+
+    function toast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    async function loadAll() {
+      const [dash, mob] = await Promise.all([
+        fetch(`/api/employee/${EMP_ID}/dashboard`).then(r => r.json()),
+        fetch(`/api/mobility/roles`).then(r => r.json())
+      ]);
+      const e = dash.employee;
+      $("mob-subtitle").textContent = `${e.full_name} (${e.employee_code}) · Current: ${e.role_title} (${e.level_label}) · ${e.department_name}`;
+      $("emp-current-box").innerHTML = `<div class="badge badge-blue">Current Role: ${e.role_title} (${e.level_label})</div> <div class="badge badge-purple">Readiness: ${dash.career_growth.readiness}</div>`;
+
+      $("m-role").innerHTML = mob.roles.map(r =>
+        `<option value="${r.job_role_id}" ${r.job_role_id === e.role_id ? "disabled" : ""}>[${r.department_name}] ${r.role_title} (${r.level_label})${r.is_critical_ai_role ? " ★ AI Critical" : ""}</option>`
+      ).join("");
+
+      $("move-hist-wrap").innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Date</th><th>Type</th><th>From → To</th></tr></thead>
+          <tbody>
+            ${dash.career_growth.movement_history.map(m => `
+              <tr><td>${m.effective_date}</td><td><b>${m.movement_type}</b></td><td>${m.from_role} → <b>${m.to_role}</b></td></tr>
+            `).join("") || "<tr><td colspan='3'>No prior internal movements.</td></tr>"}
+          </tbody>
+        </table>
+      `;
+
+      $("reqs-wrap").innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Req Code</th><th>Role &amp; Level</th><th>Department</th><th>Location</th><th>Type</th><th>Target Salary</th><th>Opened</th></tr></thead>
+          <tbody>
+            ${mob.open_requisitions.map(r => `
+              <tr>
+                <td><b>${r.req_code}</b></td>
+                <td>${r.role_title} (${r.level_label})</td>
+                <td>${r.department_name}</td>
+                <td>${r.city} (${r.region})</td>
+                <td><span class="badge badge-blue">${r.req_type}</span></td>
+                <td>${fmt(r.target_salary_usd)}</td>
+                <td>${r.open_date}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    $("btn-exec-move").onclick = async () => {
+      const res = await fetch("/api/mobility/execute-move", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({
+          employee_id: EMP_ID,
+          target_role_id: Number($("m-role").value),
+          movement_type: $("m-type").value,
+          reason: $("m-reason").value
+        })
+      }).then(r => r.json());
+      toast(`✓ Moved employee to ${res.new_role} (Synced live to Dashboard!)`);
+      loadAll();
+    };
+
+    $("btn-open-req").onclick = async () => {
+      const res = await fetch(`/api/employee/${EMP_ID}/open-backfill`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ req_type: $("r-type").value })
+      }).then(r => r.json());
+      toast(`✓ Opened live ATS Requisition ${res.req_code} (Synced live to Dashboard!)`);
+      loadAll();
+    };
+
+    loadAll();
+  </script>
+</body>
+</html>

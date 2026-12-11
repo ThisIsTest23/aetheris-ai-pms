@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workday Learning (LMS) — Integrated Portal</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" style="background:linear-gradient(135deg,#0284c7,#2563eb);">LMS</div>
+      <div>
+        <h1>Workday Learning (LMS) &amp; Skills Portal</h1>
+        <p id="lms-subtitle">Integrated with AI PMS · Updates sync live to the Main Dashboard</p>
+      </div>
+    </div>
+    <a class="btn btn-primary" href="/">← Back to AI PMS Dashboard</a>
+  </header>
+
+  <main style="max-width:1320px;margin:20px auto;padding:0 20px 40px;display:flex;flex-direction:column;gap:18px;">
+    <div class="detail-grid-2">
+      <div class="card">
+        <div class="card-title">Employee Skill Matrix (Edit Proficiency Live)</div>
+        <div id="skills-table-wrap">Loading...</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Employee LMS Enrollments (Mark Complete to Upgrade Skill)</div>
+        <div id="enroll-table-wrap">Loading...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Full Enterprise AI &amp; Leadership Course Catalog (20 Programs)</div>
+      <div id="catalog-table-wrap">Loading...</div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const EMP_ID = Number(new URLSearchParams(location.search).get("emp") || 1);
+
+    function toast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    async function loadAll() {
+      const [dash, cat] = await Promise.all([
+        fetch(`/api/employee/${EMP_ID}/dashboard`).then(r => r.json()),
+        fetch(`/api/lms/catalog`).then(r => r.json())
+      ]);
+      const e = dash.employee;
+      $("lms-subtitle").textContent = `Employee: ${e.full_name} (${e.employee_code}) · ${e.role_title} · ${e.department_name}`;
+
+      // Skills matrix with live level editor
+      $("skills-table-wrap").innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Skill</th><th>Required</th><th>Top Peers</th><th>Current Level</th><th>Update</th></tr></thead>
+          <tbody>
+            ${dash.training_need_analysis.role_skills.map(s => `
+              <tr>
+                <td><b>${s.skill_name}</b></td>
+                <td>L${s.required_proficiency}</td>
+                <td>L${s.peer_top_avg}</td>
+                <td>
+                  <select class="select-field skill-sel" data-sid="${s.skill_id}" style="margin:0;width:85px;">
+                    ${[1,2,3,4,5].map(l => `<option value="${l}" ${l === s.current_proficiency ? "selected" : ""}>L${l}</option>`).join("")}
+                  </select>
+                </td>
+                <td><button class="btn btn-primary btn-save-skill" data-sid="${s.skill_id}">Save</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+
+      // Enrollments with Mark Complete button
+      $("enroll-table-wrap").innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Year</th><th>Course</th><th>Status</th><th>MBO Lift</th><th>Action</th></tr></thead>
+          <tbody>
+            ${dash.training_need_analysis.training_history.slice(0, 12).map(t => `
+              <tr>
+                <td>${t.cycle_year}</td>
+                <td><b>${t.program_name}</b></td>
+                <td><span class="badge badge-${t.status === "Completed" ? "emerald" : "amber"}">${t.status}</span></td>
+                <td>${t.next_cycle_mbo_lift !== null ? "+" + t.next_cycle_mbo_lift + " pts" : "—"}</td>
+                <td>${t.status !== "Completed" ? `<button class="btn btn-emerald btn-complete" data-eid="${t.enrollment_id}">✓ Complete (+1 Skill)</button>` : "Done"}</td>
+              </tr>
+            `).join("") || "<tr><td colspan='5'>No enrollments yet.</td></tr>"}
+          </tbody>
+        </table>
+      `;
+
+      // Full catalog
+      $("catalog-table-wrap").innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Code</th><th>Program Name</th><th>Target Skill</th><th>Mode &amp; Hrs</th><th>Cost</th><th>Company Completions</th><th>Avg MBO Lift</th><th>Action</th></tr></thead>
+          <tbody>
+            ${cat.programs.map(p => `
+              <tr>
+                <td><b>${p.program_code}</b></td>
+                <td><b>${p.program_name}</b></td>
+                <td>${p.skill_name}</td>
+                <td>${p.delivery_mode} · ${p.duration_hours}h</td>
+                <td>$${Number(p.cost_per_seat_usd).toLocaleString()}</td>
+                <td>${p.total_completions}</td>
+                <td style="color:var(--emerald);font-weight:700;">+${p.avg_mbo_lift || 5.2} pts</td>
+                <td><button class="btn btn-primary btn-assign" data-pid="${p.program_id}">+ Assign</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+
+      document.querySelectorAll(".btn-save-skill").forEach(b => b.onclick = async () => {
+        const sid = Number(b.dataset.sid);
+        const lvl = Number(document.querySelector(`.skill-sel[data-sid="${sid}"]`).value);
+        await fetch("/api/lms/update-skill", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ employee_id: EMP_ID, skill_id: sid, proficiency_level: lvl }) });
+        toast(`✓ Updated skill proficiency to L${lvl} (Synced to Dashboard!)`);
+        loadAll();
+      });
+      document.querySelectorAll(".btn-complete").forEach(b => b.onclick = async () => {
+        const eid = Number(b.dataset.eid);
+        await fetch("/api/lms/complete", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ enrollment_id: eid }) });
+        toast("✓ Marked course Completed & upgraded employee skill +1 level!");
+        loadAll();
+      });
+      document.querySelectorAll(".btn-assign").forEach(b => b.onclick = async () => {
+        const pid = Number(b.dataset.pid);
+        await fetch(`/api/employee/${EMP_ID}/enroll-lms`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ program_id: pid }) });
+        toast("✓ Assigned LMS course to employee (Synced to Dashboard!)");
+        loadAll();
+      });
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>

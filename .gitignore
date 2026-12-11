@@ -1,0 +1,13 @@
+# Generated database & CSVs (rebuilt automatically inside Hugging Face Docker image)
+hris_pms.db
+hris_pms.db-shm
+hris_pms.db-wal
+csv_exports/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.DS_Store
